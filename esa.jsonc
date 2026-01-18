@@ -1,0 +1,7 @@
+{
+  "name": "solar-system-particles",
+  "assets": {
+    "directory": "dist",
+    "notFoundStrategy": "singlePageApplication"
+  }
+}
