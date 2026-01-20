@@ -34,7 +34,7 @@ function getTierDefaults(tier) {
         maxPixelRatio: 1.5,
         antialias: true,
         enablePostprocessing: true,
-        bloom: { strength: 1.2, radius: 0.35, threshold: 0.87 },
+        bloom: { strength: 1.4, radius: 0.35, threshold: 0.8 },
         starCount: 3200,
         particleMultiplier: 0.72,
       };
@@ -45,7 +45,7 @@ function getTierDefaults(tier) {
         maxPixelRatio: 2,
         antialias: true,
         enablePostprocessing: true,
-        bloom: { strength: 1.5, radius: 0.4, threshold: 0.85 },
+        bloom: { strength: 1.6, radius: 0.4, threshold: 0.75 },
         starCount: 5000,
         particleMultiplier: 1,
       };

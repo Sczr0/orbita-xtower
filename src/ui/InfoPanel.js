@@ -14,38 +14,35 @@ export class InfoPanel {
                     <h2 class="info-panel__name" id="planet-name">Planet Name</h2>
                     <span class="type-badge" id="planet-type">天体</span>
                 </div>
-                <button class="close-btn" type="button" aria-label="关闭">×</button>
+                <button class="close-btn" type="button" aria-label="关闭">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </header>
 
             <div class="info-panel__body">
-                <section class="info-section">
-                    <h3 class="info-section__title">科普信息</h3>
-                    <div class="info-text" id="planet-desc">Description goes here...</div>
-                </section>
-
-                <section class="info-section info-section--compact">
-                    <h3 class="info-section__title">模拟参数</h3>
-                    <dl class="facts-grid">
-                        <div class="fact">
-                            <dt>视觉半径</dt>
-                            <dd id="fact-radius">—</dd>
-                        </div>
-                        <div class="fact">
-                            <dt>轨道距离</dt>
-                            <dd id="fact-distance">—</dd>
-                        </div>
-                        <div class="fact">
-                            <dt>公转速度</dt>
-                            <dd id="fact-speed">—</dd>
-                        </div>
-                        <div class="fact">
-                            <dt>粒子数量</dt>
-                            <dd id="fact-particles">—</dd>
-                        </div>
-                    </dl>
-                </section>
-
-                <p class="info-hint">提示：点击空白处或按 Esc 关闭</p>
+                <p class="info-panel__description" id="planet-desc">Description goes here...</p>
+                
+                <div class="info-panel__stats">
+                    <div class="stat-item">
+                        <span class="stat-label">视觉半径</span>
+                        <span class="stat-value" id="fact-radius">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">轨道距离</span>
+                        <span class="stat-value" id="fact-distance">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">公转速度</span>
+                        <span class="stat-value" id="fact-speed">—</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">粒子数量</span>
+                        <span class="stat-value" id="fact-particles">—</span>
+                    </div>
+                </div>
             </div>
         `;
 

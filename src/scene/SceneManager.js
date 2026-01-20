@@ -3,14 +3,16 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import gsap from 'gsap';
 
 export class SceneManager {
     constructor(canvasContainer, options = {}) {
         this.container = canvasContainer;
         this.scene = new THREE.Scene();
-        this.scene.userData.sceneManager = this; // Link back for access
-        // this.scene.background = new THREE.Color(0x000000); // Remove background to let CSS gradient show
+        this.scene.userData.sceneManager = this;
         this.scene.background = null;
 
         this.options = {
@@ -25,16 +27,19 @@ export class SceneManager {
         this.height = window.innerHeight;
 
         // Camera
-        this.camera = new THREE.PerspectiveCamera(60, this.width / this.height, 0.1, 1000);
-        // Initial position: Close to Sun
-        this.camera.position.set(0, 5, 20);
+        this.camera = new THREE.PerspectiveCamera(50, this.width / this.height, 0.1, 2000);
+        this.camera.position.set(0, 50, 150);
         this.camera.lookAt(0, 0, 0);
 
         // Renderer
         this.renderer = new THREE.WebGLRenderer({
             antialias: this.options.antialias,
             alpha: true,
+            powerPreference: "high-performance",
         });
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.2;
         this.renderer.setSize(this.width, this.height);
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.options.maxPixelRatio));
         this.container.appendChild(this.renderer.domElement);
@@ -43,9 +48,9 @@ export class SceneManager {
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.05;
-        this.controls.minDistance = 5; // Allow closer zoom
-        this.controls.maxDistance = 500;
-        this.controls.enabled = false; // Disable controls during intro
+        this.controls.minDistance = 5;
+        this.controls.maxDistance = 800;
+        this.controls.enabled = false;
 
         // Post Processing
         if (this.options.enablePostprocessing) {
@@ -54,34 +59,62 @@ export class SceneManager {
             this.composer = null;
         }
 
-        // Resize handling
         window.addEventListener('resize', () => this.onWindowResize());
 
-        // Animation Loop
         this.clock = new THREE.Clock();
         this.tick = this.tick.bind(this);
         this.tick();
     }
 
     initPostProcessing() {
-        this.renderScene = new RenderPass(this.scene, this.camera);
+        this.composer = new EffectComposer(this.renderer);
+        
+        const renderPass = new RenderPass(this.scene, this.camera);
+        this.composer.addPass(renderPass);
 
-        const bloom = this.options.bloom ?? { strength: 1.5, radius: 0.4, threshold: 0.85 };
-
+        // 1. Bloom
+        const bloom = this.options.bloom ?? { strength: 1.5, radius: 0.4, threshold: 0.75 };
         this.bloomPass = new UnrealBloomPass(
             new THREE.Vector2(this.width, this.height),
-            bloom.strength, // strength - 适中强度，避免过亮
-            bloom.radius, // radius - 减小半径，消除“雾蒙蒙”感
-            bloom.threshold // threshold - 提高阈值，只让极亮区域（太阳核心）发光
+            bloom.strength,
+            bloom.radius,
+            bloom.threshold
         );
-        // 确保参数被正确设置
-        this.bloomPass.strength = bloom.strength;
-        this.bloomPass.radius = bloom.radius;
-        this.bloomPass.threshold = bloom.threshold;
-
-        this.composer = new EffectComposer(this.renderer);
-        this.composer.addPass(this.renderScene);
         this.composer.addPass(this.bloomPass);
+
+        // 2. Vignette (Custom Shader)
+        const vignetteShader = {
+            uniforms: {
+                "tDiffuse": { value: null },
+                "offset": { value: 1.0 },
+                "darkness": { value: 1.1 }
+            },
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+                }
+            `,
+            fragmentShader: `
+                uniform float offset;
+                uniform float darkness;
+                uniform sampler2D tDiffuse;
+                varying vec2 vUv;
+                void main() {
+                    vec4 texel = texture2D( tDiffuse, vUv );
+                    vec2 uv = ( vUv - 0.5 ) * 2.0;
+                    float dist = dot( uv, uv );
+                    gl_FragColor = vec4( texel.rgb * ( 1.0 - dist * offset * 0.5 * darkness ), texel.a );
+                }
+            `
+        };
+        const vignettePass = new ShaderPass(vignetteShader);
+        this.composer.addPass(vignettePass);
+
+        // 3. Output Pass (Handles ToneMapping and ColorSpace)
+        const outputPass = new OutputPass();
+        this.composer.addPass(outputPass);
     }
 
     onWindowResize() {
@@ -111,7 +144,7 @@ export class SceneManager {
         }
 
         // Render
-        if (this.composer) {
+        if (this.composer && this.options.enablePostprocessing) {
             this.composer.render();
         } else {
             this.renderer.render(this.scene, this.camera);
