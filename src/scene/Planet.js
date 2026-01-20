@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import gsap from 'gsap';
 
 let softParticleTexture = null;
 
@@ -158,16 +159,28 @@ export class Planet {
             });
 
             this.mesh = new THREE.Points(geometry, material);
+
+            // Add inner core for better visibility
+            const coreGeometry = new THREE.SphereGeometry(this.data.radius * 0.85, 32, 32);
+            const coreMaterial = new THREE.MeshBasicMaterial({
+                color: this.data.color || 0xffffff,
+                transparent: true,
+                opacity: 0.15 // Low opacity to keep the ethereal look but add volume
+            });
+            const core = new THREE.Mesh(coreGeometry, coreMaterial);
+            this.mesh.add(core);
         }
 
         this.mesh.userData = { planet: this };
 
-        // 2. Create Orbit
+        // 2. Create Orbit (Particle Ring)
         if (this.data.distance > 0) {
-            const orbitPoints = 128;
+            // Increase point count for a smoother but dotted look
+            const orbitPoints = Math.max(360, Math.floor(this.data.distance * 8)); 
             const orbitGeometry = new THREE.BufferGeometry();
             const orbitPositions = [];
-            for (let i = 0; i <= orbitPoints; i++) {
+            
+            for (let i = 0; i < orbitPoints; i++) {
                 const angle = (i / orbitPoints) * Math.PI * 2;
                 orbitPositions.push(
                     Math.cos(angle) * this.data.distance,
@@ -175,14 +188,20 @@ export class Planet {
                     Math.sin(angle) * this.data.distance
                 );
             }
+            
             orbitGeometry.setAttribute('position', new THREE.Float32BufferAttribute(orbitPositions, 3));
-            const orbitMaterial = new THREE.LineBasicMaterial({
+            
+            // Use PointsMaterial instead of LineBasicMaterial
+            const orbitMaterial = new THREE.PointsMaterial({
                 color: 0xffffff,
+                size: 0.15,          // Small dots
                 transparent: true,
-                opacity: 0.15,
+                opacity: 0.4,        // Visible but subtle
+                sizeAttenuation: true,
                 blending: THREE.AdditiveBlending
             });
-            this.orbit = new THREE.LineLoop(orbitGeometry, orbitMaterial);
+            
+            this.orbit = new THREE.Points(orbitGeometry, orbitMaterial);
         }
 
         // 3. Create Saturn Ring
@@ -234,7 +253,8 @@ export class Planet {
 
     update(deltaTime) {
         if (this.data.distance > 0) {
-            this.angle += this.data.speed * deltaTime * 0.1;
+            // Increase orbital speed to make movement more visible
+            this.angle += this.data.speed * deltaTime * 10;
             this.mesh.position.x = Math.cos(this.angle) * this.data.distance;
             this.mesh.position.z = Math.sin(this.angle) * this.data.distance;
         }

@@ -73,7 +73,7 @@ export class SceneManager {
         this.composer.addPass(renderPass);
 
         // 1. Bloom
-        const bloom = this.options.bloom ?? { strength: 1.5, radius: 0.4, threshold: 0.75 };
+        const bloom = this.options.bloom ?? { strength: 2.0, radius: 0.5, threshold: 0.2 };
         this.bloomPass = new UnrealBloomPass(
             new THREE.Vector2(this.width, this.height),
             bloom.strength,
@@ -163,6 +163,10 @@ export class SceneManager {
         }
 
         // Animate Camera from close-up to wide shot
+        // Start close to the sun
+        this.camera.position.set(0, 10, 20);
+        this.camera.lookAt(0, 0, 0);
+
         gsap.to(this.camera.position, {
             x: 0,
             y: 60,

@@ -17,21 +17,37 @@ export class SolarSystem {
         this.init();
     }
 
+    createCoronaTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const context = canvas.getContext('2d');
+        const gradient = context.createRadialGradient(128, 128, 0, 128, 128, 128);
+        gradient.addColorStop(0, 'rgba(255, 255, 240, 1)');
+        gradient.addColorStop(0.2, 'rgba(255, 220, 180, 0.8)');
+        gradient.addColorStop(0.4, 'rgba(255, 150, 50, 0.4)');
+        gradient.addColorStop(0.8, 'rgba(100, 40, 0, 0.1)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(canvas);
+    }
+
     init() {
         const particleMultiplier = Math.max(0.1, this.options.particleMultiplier);
 
-        planetData.forEach((data) => {
+        planetData.forEach((data, index) => {
             const baseParticles = typeof data.particles === 'number' ? data.particles : 1000;
             const scaledParticles = Math.floor(baseParticles * particleMultiplier);
 
             // 低质量档位下仍要“看起来像一颗行星”，因此设置合理下限。
-            const minParticles = data.type === 'star' ? 6000 : 360;
+            const minParticles = data.type === 'star' ? 8000 : 1500;
 
             const scaledData = {
                 ...data,
                 particles: Math.max(minParticles, scaledParticles),
                 // 土星环：粒子数同样随档位降级，避免移动端负载过高。
-                ringParticles: data.hasRing ? Math.max(800, Math.floor(3000 * particleMultiplier)) : undefined,
+                ringParticles: data.hasRing ? Math.max(2000, Math.floor(5000 * particleMultiplier)) : undefined,
             };
 
             const planet = new Planet(scaledData);
@@ -39,6 +55,28 @@ export class SolarSystem {
             
             // Add planet mesh
             this.group.add(planet.mesh);
+            
+            // Add Sun Corona
+            if (data.type === 'star') {
+                const coronaTexture = this.createCoronaTexture();
+                const coronaMaterial = new THREE.SpriteMaterial({
+                    map: coronaTexture,
+                    color: 0xffddaa,
+                    transparent: true,
+                    opacity: 0.8,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false, // Fix occlusion issues with orbits
+                });
+                const corona = new THREE.Sprite(coronaMaterial);
+                // Make it larger than the sun itself
+                const scale = data.radius * 3.5;
+                corona.scale.set(scale, scale, scale);
+                
+                // Mark as corona for animation targeting if needed, though we can just animate children
+                corona.userData.isCorona = true;
+                
+                planet.mesh.add(corona);
+            }
             
             // Add orbit mesh if exists
             if (planet.orbit) {
@@ -83,6 +121,23 @@ export class SolarSystem {
         const sun = this.planets[0];
         gsap.to(sun.mesh.scale, { x: 1, y: 1, z: 1, duration: 2, ease: "power2.out" });
         gsap.to(sun.mesh.material, { opacity: 1, duration: 2 });
+        // Sun core (photosphere) and Corona animation
+        if (sun.mesh.children.length > 0) {
+            sun.mesh.children.forEach(child => {
+                let targetOpacity = 0.15;
+                if (child.userData.isStarPhotosphere) {
+                    targetOpacity = 1;
+                } else if (child.userData.isCorona) {
+                    targetOpacity = 0.8;
+                }
+                
+                if (child.material) {
+                    // Start from 0
+                    child.material.opacity = 0;
+                    gsap.to(child.material, { opacity: targetOpacity, duration: 2 });
+                }
+            });
+        }
 
         // Other planets appear as camera pulls back
         this.planets.forEach((planet, index) => {
@@ -100,24 +155,38 @@ export class SolarSystem {
                 ease: "back.out(1.7)"
             });
             
+            // Animate Planet Opacity
             gsap.to(planet.mesh.material, {
-                opacity: 0.8,
+                opacity: 0.85,
                 duration: 1.5,
                 delay: delay
             });
+
+            // Animate Core Opacity
+            if (planet.mesh.children.length > 0) {
+                planet.mesh.children.forEach(child => {
+                    if (child.material) {
+                        gsap.to(child.material, { 
+                            opacity: 0.15, // Target opacity for core
+                            duration: 1.5, 
+                            delay: delay 
+                        });
+                    }
+                });
+            }
 
             // Animate Orbit
             if (planet.orbit) {
                 gsap.to(planet.orbit.scale, {
                     x: 1, y: 1, z: 1,
                     duration: 2,
-                    delay: delay,
+                    delay: delay + 0.5,
                     ease: "power2.out"
                 });
                 gsap.to(planet.orbit.material, {
-                    opacity: 0.4,
+                    opacity: 0.4, // Target opacity for orbit particles
                     duration: 2,
-                    delay: delay
+                    delay: delay + 0.5
                 });
             }
         });

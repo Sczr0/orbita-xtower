@@ -3,6 +3,7 @@ import { SceneManager } from './scene/SceneManager.js';
 import { SolarSystem } from './scene/SolarSystem.js';
 import { StarField } from './scene/StarField.js';
 import { InfoPanel } from './ui/InfoPanel.js';
+import { HoverLabel } from './ui/HoverLabel.js';
 import { getQualityProfileFromBrowser } from './utils/quality.js';
 
 const container = document.getElementById('app');
@@ -16,6 +17,7 @@ const solarSystem = new SolarSystem(sceneManager.scene, {
     prefersReducedMotion: quality.prefersReducedMotion,
 });
 const infoPanel = new InfoPanel();
+const hoverLabel = new HoverLabel();
 
 // Interaction Logic
 const raycaster = new THREE.Raycaster();
@@ -36,12 +38,17 @@ const dragState = {
     startY: 0,
 };
 
+const pointerPosition = { x: 0, y: 0 };
+
 function updatePointerFromEvent(event) {
     const rect = sceneManager.renderer.domElement.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;
     const y = (event.clientY - rect.top) / rect.height;
     mouse.x = x * 2 - 1;
     mouse.y = -(y * 2 - 1);
+    
+    pointerPosition.x = event.clientX;
+    pointerPosition.y = event.clientY;
 }
 
 function pickPlanet() {
@@ -142,11 +149,20 @@ sceneManager.onUpdate = (deltaTime) => {
     }
 
     const planet = pickPlanet();
+    
+    // Update Hover Label position if hovering
+    if (planet) {
+        hoverLabel.updatePosition(pointerPosition.x, pointerPosition.y);
+    } else {
+        hoverLabel.hide();
+    }
+
     if (planet && planet !== hoveredPlanet) {
         if (hoveredPlanet) hoveredPlanet.setHovered(false);
         hoveredPlanet = planet;
         hoveredPlanet.setHovered(true);
         document.body.style.cursor = 'pointer';
+        hoverLabel.show(planet.data.displayName || planet.data.name);
         return;
     }
 
@@ -154,5 +170,6 @@ sceneManager.onUpdate = (deltaTime) => {
         hoveredPlanet.setHovered(false);
         hoveredPlanet = null;
         document.body.style.cursor = 'default';
+        hoverLabel.hide();
     }
 };
